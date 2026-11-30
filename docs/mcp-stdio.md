@@ -21,7 +21,7 @@ The release pins the market-intelligence category, `build_current_btc_risk_brief
 | ACM_API_KEY | Protected gateway bearer token |
 | ACM_MCP_GRANT_ID | Existing bounded testnet grant ID |
 
-Pass the token in the subprocess environment through your MCP host's secret configuration. The agent supplies only the idempotency key. Tool inputs cannot specify a URL, HTTP method, grant, payee, amount, or wallet material. Successful testnet calls return the gateway receipt and market-risk data to the invoking MCP client.
+Pass the token in the subprocess environment through your MCP host's secret configuration. The agent supplies only the idempotency key. Tool inputs cannot specify a URL, HTTP method, grant, payee, amount, or wallet material. Successful testnet calls return fresh `market_risk_snapshot.v1` data with nonempty `receiptId` and `auditEventId` fields from the gateway.
 
 ## Errors and retries
 
@@ -34,6 +34,8 @@ Protocol errors use JSON-RPC error codes. Tool errors set `isError` and return a
 | policy_denied | none | Check the grant with the gateway operator. |
 | approval_required | none | Resolve the approval with the gateway operator. |
 | settlement_unknown | same_key_after_reconciliation | Verify the original operation with the gateway operator before retrying. |
+
+A paid reply with missing IDs or missing, stale, wrong-schema, or malformed data returns `settlement_unknown` without exposing gateway details.
 
 Generate one UUID v4 for each intended purchase. Keep it across tool calls or process restarts for that same purchase, using the same grant and gateway. A failed, timed-out, or disconnected call can have settled. Reconcile it before retrying and reuse the original key. The adapter sends one request per valid call, leaves settlement deduplication to the gateway, and follows no redirects.
 

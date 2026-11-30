@@ -1,4 +1,4 @@
-import { AgentCapabilityClient } from "./index.js";
+import { AgentCapabilityClient, requireFreshPaidResult, type FreshX402Resource } from "./index.js";
 import { createOmniPaymentRequest, createOmniX402Recipe } from "./omni.js";
 import { CANONICAL_OMNI_MARKET_RISK_RESOURCE } from "./partner-check.js";
 
@@ -85,20 +85,18 @@ async function callTool(params: JsonObject, config: ReturnType<typeof configure>
   }
 
   try {
-    const result = await config.client.consumeX402Testnet(
+    const result = await config.client.consumeX402Testnet<FreshX402Resource>(
       createOmniPaymentRequest(config.grantId, recipe, args.idempotencyKey),
     );
     switch (result.decision) {
-      case "paid":
-        if (typeof result.receiptId === "string" && result.receiptId.trim() && object(result.resourceBody)) {
-          return toolResult({
-            mode: config.mode,
-            decision: "paid",
-            receiptId: result.receiptId,
-            resourceBody: result.resourceBody,
-          });
-        }
-        break;
+      case "paid": {
+        const { receiptId, auditEventId } = result;
+        if (typeof receiptId !== "string" || !receiptId.trim() ||
+            typeof auditEventId !== "string" || !auditEventId.trim()) break;
+
+        const resourceBody = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
+        return toolResult({ mode: config.mode, decision: "paid", receiptId, auditEventId, resourceBody });
+      }
       case "deny":
         if (result.receiptId === undefined) return toolError("policy_denied", "The protected gateway denied the request.");
         break;

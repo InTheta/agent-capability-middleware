@@ -113,6 +113,29 @@ test("testnet opt-in requires a protected origin, API token and operator grant",
 });
 
 test("explicit opt-in sends the exact bounded purchase only to the loopback mock", async (t) => {
+  const resourceBody = { schema: "market_risk_snapshot.v1", freshness: { status: "fresh" } };
+  const paid = { decision: "paid", receiptId: "mock_gateway_receipt", auditEventId: "mock_audit_event", resourceBody };
+  const json = (body, status = 200, headers = {}) => ({ body: JSON.stringify(body), status, headers });
+  const invalidPaidResults = [
+    { ...paid, receiptId: undefined },
+    { ...paid, receiptId: 123 },
+    { ...paid, auditEventId: undefined },
+    { ...paid, auditEventId: " " },
+    { ...paid, auditEventId: 123 },
+    { ...paid, resourceBody: undefined },
+    { ...paid, resourceBody: ["private malformed data"] },
+    { ...paid, resourceBody: { ...resourceBody, freshness: { status: "stale" }, detail: "private stale data" } },
+    { ...paid, resourceBody: { ...resourceBody, schema: "private wrong schema" } },
+  ];
+  const replies = [
+    json(paid),
+    json({ decision: "deny", reason: "private denial metadata" }),
+    json({ decision: "needs_user_approval", approvalUrl: "https://private.invalid/" }),
+    ...invalidPaidResults.map((reply) => json(reply)),
+    { status: 200, body: "{ private invalid JSON" },
+    json({ message: "private error payload" }, 503),
+    json({ message: "private redirect payload" }, 307, { location: "/redirect-target" }),
+  ];
   const requests = [];
   let redirects = 0;
   const gateway = createServer(async (req, res) => {
@@ -124,18 +147,9 @@ test("explicit opt-in sends the exact bounded purchase only to the loopback mock
     for await (const chunk of req) body += chunk;
     requests.push({ method: req.method, url: req.url, authorization: req.headers.authorization, body: JSON.parse(body) });
     res.setHeader("content-type", "application/json");
-    const payloads = [
-      { decision: "paid", receiptId: "mock_gateway_receipt", resourceBody: { schema: "market_risk_snapshot.v1" } },
-      { decision: "deny", reason: "private denial metadata" },
-      { decision: "needs_user_approval", approvalUrl: "https://private.invalid/" },
-      { decision: "paid" },
-      { message: "private error payload" },
-      { message: "private redirect payload" },
-    ];
-    const attempt = requests.length;
-    if (attempt === 5) res.statusCode = 503;
-    if (attempt === 6) res.writeHead(307, { location: "/redirect-target" });
-    res.end(JSON.stringify(payloads[attempt - 1]));
+    const reply = replies[requests.length - 1];
+    res.writeHead(reply.status, reply.headers);
+    res.end(reply.body);
   });
   gateway.listen(0, "127.0.0.1");
   await once(gateway, "listening");
@@ -152,12 +166,12 @@ test("explicit opt-in sends the exact bounded purchase only to the loopback mock
 
   const { status, stderr, messages } = await run([
     initialize("unknown-version"), ready, call(2, { idempotencyKey, grantId: "wrong_grant" }),
-    call(3), call(4), call(5), call(6), call(7), call(8),
+    ...replies.map((_, index) => call(index + 3)),
   ], { ...config, ACM_CONFIRM_TESTNET_SPEND: "yes" });
   assert.equal(status, 0);
   assert.equal(stderr, "");
   assert.equal(messages[0].result.protocolVersion, "2025-11-25");
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, replies.length);
   assert.equal(redirects, 0);
   for (const request of requests) {
     assert.deepEqual(request, {
@@ -176,7 +190,8 @@ test("explicit opt-in sends the exact bounded purchase only to the loopback mock
     });
   }
   assert.equal(toolData(messages[1]).code, "invalid_arguments");
-  assert.equal(toolData(messages[2]).receiptId, "mock_gateway_receipt");
+  assert.equal(messages[2].result.isError, false);
+  assert.deepEqual(toolData(messages[2]), { mode: "testnet", ...paid });
   assert.deepEqual(messages.slice(3).map((message) => {
     assert.equal(message.result.isError, true);
     const { code, retry } = toolData(message);
@@ -184,9 +199,8 @@ test("explicit opt-in sends the exact bounded purchase only to the loopback mock
   }), [
     ["policy_denied", "none"],
     ["approval_required", "none"],
-    ["settlement_unknown", "same_key_after_reconciliation"],
-    ["settlement_unknown", "same_key_after_reconciliation"],
-    ["settlement_unknown", "same_key_after_reconciliation"],
+    ...replies.slice(3).map(() => ["settlement_unknown", "same_key_after_reconciliation"]),
   ]);
   assert.doesNotMatch(JSON.stringify(messages), /mock_gateway_token|private|wrong_grant/);
+  assert.doesNotMatch(JSON.stringify(messages.slice(5)), /mock_gateway_receipt|mock_audit_event/);
 });
