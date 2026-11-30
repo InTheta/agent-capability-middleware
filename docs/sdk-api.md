@@ -183,6 +183,12 @@ const marketRisk = requireFreshPaidResult(paid, {
 
 The configured gateway owns payer custody, challenge validation, budget reservation, and reconciliation. Keep live payment examples opt-in and outside CI.
 
+### Run a local MCP server for an agent
+
+The installed CLI serves a single BTC market-risk tool over stdio using the
+same quoted HTTP purchase client. It returns a synthetic receipt by default.
+See [local MCP setup, exact request binding, and retries](mcp-stdio.md).
+
 ### Consume a paid MCP tool
 
 `consumeX402McpTestnet<T>` supports Omni's bounded
