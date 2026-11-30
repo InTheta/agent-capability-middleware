@@ -60,13 +60,12 @@ npm init -y
 npm install github:InTheta/agent-capability-middleware#v0.1.0-preview.25
 ```
 
-Create `buy-market-risk.mjs`:
+Create `buy-market-risk.mjs` for the agent. Have the operator create and revoke grants through their separate gateway client. The operator can use `createOmniRecipeGrant` with the BTC recipe, the agent ID and a short expiry.
 
 ```js
 import {
   AgentCapabilityClient,
   createOmniPaymentRequest,
-  createOmniRecipeGrant,
   createOmniX402Recipe,
   requireFreshPaidResult,
 } from "@agent-capability-middleware/sdk";
@@ -78,25 +77,25 @@ const acm = new AgentCapabilityClient(process.env.ACM_GATEWAY_URL, {
 // The exact resource: URL, price, network, asset, payee and schema.
 const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
 
-// The human grant: x402.pay only, capped at this recipe's price, expiring in 10 minutes.
-const grant = await acm.createGrant(
-  createOmniRecipeGrant("agent_market_risk", [recipe], { expiresInSeconds: 600 }),
-);
+const { ACM_APPROVED_GRANT_ID, ACM_PURCHASE_ID } = process.env;
+if (!ACM_APPROVED_GRANT_ID || !ACM_PURCHASE_ID) {
+  throw new Error("An operator-approved grant and stable purchase ID are required");
+}
 
 // The purchase: the gateway checks the grant and the exact quote before it signs.
 const result = await acm.consumeX402Testnet(
-  createOmniPaymentRequest(grant.id, recipe, crypto.randomUUID()),
+  createOmniPaymentRequest(ACM_APPROVED_GRANT_ID, recipe, ACM_PURCHASE_ID),
 );
 
 // The receipt: data is returned only if paid, receipted, fresh and schema-matched.
 const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
 console.log({ receiptId: result.receiptId, auditEventId: result.auditEventId, schema: data.schema });
 
-// Revoke: any later request with this grant is denied and does not settle.
-await acm.revokeGrant(grant.id);
 ```
 
-The agent sends intent and a grant ID. It never receives the payer private key. A gateway may
+The operator controls grant issuance and revocation. The client sends the grant ID, exact
+resource and expected quote. Keep the purchase ID stable across retries of the same intent.
+The gateway holds the payer private key. A gateway may
 answer `needs_user_approval` with an `approvalId`. In that case the human approves the request
 and the agent repeats it with that ID. If the resource, network, asset, payee or currency changes,
 or the amount increases, the gateway denies the request.

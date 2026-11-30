@@ -1,9 +1,11 @@
-# Agent Capability Middleware
+<img src="./assets/ohnode-acm.svg" width="64" height="64" alt="Ohnode ACM receipt mark">
+
+# Ohnode ACM
 
 Let an AI agent buy **one exact x402 resource** after a human grants it, and get back a
 **receipt** you can audit, without giving the agent a wallet key.
 
-**x402 moves money. ACM governs authority.**
+Agent Capability Middleware is an Apache-2.0 SDK for teams integrating paid APIs into agents. The first example uses a market-risk snapshot.
 
 > Developer preview. The protected buyer flow is implemented and tested on **Base Sepolia
 > testnet** only. Seller and data-exchange helpers are experimental local previews. They do not
@@ -28,12 +30,11 @@ three objects.
 | Payee | `0x733f40A4FA0cd13d59aBADE04b9eD2e9acAc6457` |
 | Expected schema | `market_risk_snapshot.v1` |
 
-**2. The human grant.** The person approves a scoped, expiring, revocable grant. The agent
-holds only the grant ID. The protected gateway holds the payer key.
+**2. The human grant.** The operator approves a scoped, expiring, revocable grant. The protected gateway holds the payer key. The grant sets the spend, domain, category and settlement limits. The agent presents the grant ID with the exact request and expected quote.
 
 ```ts
 const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
-const grant = await acm.createGrant(
+const grant = await operatorClient.createGrant(
   createOmniRecipeGrant("agent_research_bot", [recipe], { expiresInSeconds: 600 }),
 );
 // scopes: ["x402.pay"]
@@ -46,13 +47,14 @@ const grant = await acm.createGrant(
 returned a receipt, and the body is fresh and has the expected schema.
 
 ```ts
-const result = await acm.consumeX402Testnet(
-  createOmniPaymentRequest(grant.id, recipe, crypto.randomUUID()),
+const result = await agentClient.consumeX402Testnet(
+  createOmniPaymentRequest(approvedGrantId, recipe, purchaseId),
 );
 const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
 // result.decision === "paid", result.receiptId, result.auditEventId
-await acm.revokeGrant(grant.id); // the next request is denied and does not settle
 ```
+
+Reuse the same `purchaseId` when reconciling a retry. The operator can revoke the grant before the agent makes another request.
 
 Before it signs, the gateway checks the grant, exact URL, purpose, amount, network, asset,
 payee, expiry, idempotency key, approval state and revocation state. If any of them change,
@@ -91,11 +93,7 @@ See the [availability matrix](docs/availability.md).
 
 ## How ACM compares
 
-Several agent-payment efforts address authorization. ACM is narrower than most of them. It sits
-in front of an x402 payer and binds one human grant to one exact paid HTTP or MCP resource,
-then returns a receipt and audit event. Read the [source-linked comparison](docs/comparison.md)
-covering x402, Coinbase agent wallets, AP2, the Agentic Commerce Protocol, Visa Intelligent
-Commerce and Skyfire. It also explains where ACM composes with these rather than competing.
+ACM combines a human-issued grant, an exact x402 purchase request, and an auditable receipt. See how that workflow fits alongside wallet policies, hosted payment sessions, and commerce mandates. [Competitor comparison](docs/comparison.md)
 
 ## Status
 
