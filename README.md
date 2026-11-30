@@ -16,6 +16,8 @@ SDK and older CLI commands. The [local MCP demo](#connect-an-mcp-agent) uses a n
 
 ## The whole idea in one example
 
+![A human issues a grant. The agent requests one BTC snapshot through MCP. The gateway checks the grant and returns data with a receipt and audit ID.](./assets/acm-x402-workflow.png)
+
 A person wants their agent to fetch one current BTC market-risk snapshot. ACM turns that into
 three objects.
 
