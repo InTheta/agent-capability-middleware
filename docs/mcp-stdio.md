@@ -3,7 +3,7 @@
 The local stdio adapter exposes one tool, `get_btc_market_risk`. The SDK's five paid MCP helpers call a separately provisioned gateway. Run the local adapter with Node.js 20+ and npm. The preview.25 tag predates this command.
 
 ```sh
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/894ba52382b40883774185e83cfd3ca510d361b0.tar.gz mcp
+npx --yes https://github.com/InTheta/agent-capability-middleware/archive/7659f4c5168c6c1eb97c2fedc4c497399c10aa5e.tar.gz mcp
 ```
 
 The server waits for UTF-8 JSON-RPC on stdin and writes one response per line to stdout. It negotiates MCP 2024-11-05, 2025-03-26, 2025-06-18, or 2025-11-25.
@@ -17,7 +17,7 @@ For a host that accepts `mcpServers` JSON, use:
   "mcpServers": {
     "ohnode-acm": {
       "command": "npx",
-      "args": ["--yes", "https://github.com/InTheta/agent-capability-middleware/archive/894ba52382b40883774185e83cfd3ca510d361b0.tar.gz", "mcp"]
+      "args": ["--yes", "https://github.com/InTheta/agent-capability-middleware/archive/7659f4c5168c6c1eb97c2fedc4c497399c10aa5e.tar.gz", "mcp"]
     }
   }
 }
@@ -27,12 +27,51 @@ On Windows, run the same command in PowerShell using `npx.cmd` in place of `npx`
 
 A source checkout works too. Run `npm ci` and `npm run build`, then launch `node /absolute/path/to/dist/cli.js mcp` with the path to that checkout.
 
+### Claude Code and Codex CLI
+
+After building the SDK as described above, open an empty scratch directory and set
+`ACM_CLI` to the absolute path to the built `dist/cli.js`. Use the absolute Node
+executable path if the host has a different PATH. The commands below use a POSIX shell.
+
+**Claude Code (tested with 2.1.317)**
+
+```sh
+export CLAUDE_CONFIG_DIR="$(mktemp -d)"
+claude mcp add --transport stdio --scope local -e ACM_CONFIRM_TESTNET_SPEND=no -- acm node "$ACM_CLI" mcp
+claude mcp list
+```
+
+Look for `acm` with status `Connected`. Keep the `--` before `acm`: the
+variadic `-e` option otherwise consumes the server name in this CLI version.
+The configuration belongs to this directory within the temporary Claude profile.
+
+**Codex CLI (tested with 0.125.0)**
+
+```sh
+export CODEX_HOME="$(mktemp -d)"
+codex mcp add acm --env ACM_CONFIRM_TESTNET_SPEND=no -- node "$ACM_CLI" mcp
+codex mcp list
+```
+
+Look for an enabled `acm` entry. `mcp list` shows registration. To check tool
+discovery in an interactive session, open `codex` and use `/mcp`.
+
+In either host, with a configured model session, try this prompt:
+
+> Call ACM's get_btc_market_risk tool once with idempotencyKey
+> 83e04b20-c2b8-4c87-b52e-81883e74d139 and return its receipt.
+
+Expect `mode: synthetic`, `decision: simulated`, `spent: false`, and a
+`mock_acm_mcp_btc_market_risk_` receipt. Model sign-in, where required for an
+interactive session, is separate from ACM. The local synthetic MCP server needs
+no credentials. Keep the temporary profile for this smoke check only.
+
 ### Synthetic transcript
 
 Leave ACM testnet environment settings unset. On POSIX shells, send the four lines below with the here-document. In PowerShell, put those same four lines in a single-quoted here-string and pipe it to the launch command using `npx.cmd`.
 
 ```sh
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/894ba52382b40883774185e83cfd3ca510d361b0.tar.gz mcp <<'JSONRPC'
+npx --yes https://github.com/InTheta/agent-capability-middleware/archive/7659f4c5168c6c1eb97c2fedc4c497399c10aa5e.tar.gz mcp <<'JSONRPC'
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"manual-smoke","version":"1.0.0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}

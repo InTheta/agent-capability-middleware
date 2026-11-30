@@ -103,7 +103,7 @@ Launch the synthetic stdio server with Node.js 20+ and npm. The pinned archive i
 built CLI.
 
 ```sh
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/894ba52382b40883774185e83cfd3ca510d361b0.tar.gz mcp
+npx --yes https://github.com/InTheta/agent-capability-middleware/archive/7659f4c5168c6c1eb97c2fedc4c497399c10aa5e.tar.gz mcp
 ```
 
 This process waits for JSON-RPC on stdin. Configure your MCP host to run `npx` with the three
