@@ -91,6 +91,24 @@ Installing grants no authority and enables no spending. A real paid call needs a
 ACM gateway URL from an operator. The public CLI and SDK do not include public gateway access.
 See the [availability matrix](docs/availability.md).
 
+## Connect an MCP agent
+
+The local MCP server is available from this source tree. The published `preview.25` tag predates it.
+Build the CLI with `npm ci` and `npm run build`, then point your MCP host at the built file:
+
+```json
+{
+  "mcpServers": {
+    "ohnode-acm": {
+      "command": "node",
+      "args": ["/absolute/path/to/agent-capability-middleware/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+Ask your agent to call `get_btc_market_risk` with a fresh UUID v4 as `idempotencyKey`. Expect a synthetic snapshot, a mock receipt and `spent: false`. A protected Base Sepolia purchase uses a grant configured by an operator. [MCP setup and retry behavior](docs/mcp-stdio.md)
+
 ## How ACM compares
 
 ACM combines a human-issued grant, an exact x402 purchase request, and an auditable receipt. See how that workflow fits alongside wallet policies, hosted payment sessions, and commerce mandates. [Competitor comparison](docs/comparison.md)
