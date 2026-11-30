@@ -33,7 +33,11 @@ three objects.
 **2. The human grant.** The operator approves a scoped, expiring, revocable grant. The protected gateway holds the payer key. The grant sets the spend, domain, category and settlement limits. The agent presents the grant ID with the exact request and expected quote.
 
 ```ts
-const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
+const recipe = {
+  ...createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" }),
+  resourceUrl: "https://omniterminal.app/api/x402/v1/market-risk/BTC?scope=current",
+  method: "GET" as const,
+};
 const grant = await operatorClient.createGrant(
   createOmniRecipeGrant("agent_research_bot", [recipe], { expiresInSeconds: 600 }),
 );
@@ -56,10 +60,10 @@ const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
 
 Reuse the same `purchaseId` when reconciling a retry. The operator can revoke the grant before the agent makes another request.
 
-Before it signs, the gateway checks the grant, exact URL, purpose, amount, network, asset,
-payee, expiry, idempotency key, approval state and revocation state. If any of them change,
-the request is denied. `requireFreshPaidResult` validates the ACM response. It does not
-independently verify the chain transaction.
+The tool supplies the exact URL, method, purpose, quote and idempotency key. The gateway owns
+grant enforcement, signing and reconciliation. `requireFreshPaidResult` checks the ACM
+response for the expected schema, freshness and a receipt. Independent on-chain verification
+requires a separate chain lookup.
 
 ## Try it without a wallet
 

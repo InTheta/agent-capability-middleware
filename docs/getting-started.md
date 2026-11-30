@@ -75,7 +75,11 @@ const acm = new AgentCapabilityClient(process.env.ACM_GATEWAY_URL, {
 });
 
 // The exact resource: URL, price, network, asset, payee and schema.
-const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
+const recipe = {
+  ...createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" }),
+  resourceUrl: "https://omniterminal.app/api/x402/v1/market-risk/BTC?scope=current",
+  method: "GET",
+};
 
 const { ACM_APPROVED_GRANT_ID, ACM_PURCHASE_ID } = process.env;
 if (!ACM_APPROVED_GRANT_ID || !ACM_PURCHASE_ID) {
@@ -97,8 +101,8 @@ The operator controls grant issuance and revocation. The client sends the grant 
 resource and expected quote. Keep the purchase ID stable across retries of the same intent.
 The gateway holds the payer private key. A gateway may
 answer `needs_user_approval` with an `approvalId`. In that case the human approves the request
-and the agent repeats it with that ID. If the resource, network, asset, payee or currency changes,
-or the amount increases, the gateway denies the request.
+and the agent repeats it with that ID. The request pins its exact expected quote. The operator
+should reconcile an uncertain outcome before retrying with the original purchase ID.
 
 Do not run this file until step 4 gives you a protected gateway.
 
@@ -126,15 +130,11 @@ The paid report must show a public receipt, an ACM audit event, fresh
 `market_risk_snapshot.v1` data, `grant_revoked`, no second settlement and no included secrets.
 Follow the complete [external developer checklist](design-partner-checklist.md).
 
-## What the gateway enforces
+## What the request and grant contain
 
-- exact resource and purpose;
-- maximum amount and daily budget;
-- network, asset and receiving address;
-- grant expiry and revocation;
-- idempotency and replay protection;
-- approval policy; and
-- response freshness and schema before the agent uses it.
+The purchase request specifies the exact resource, method, purpose, expected quote and purchase
+ID. The example grant sets domain, category, spend, approval and settlement restrictions and an
+expiry. The gateway owns enforcement, signing and reconciliation.
 
 `requireFreshPaidResult` validates the ACM response contract. It is not an independent chain
 receipt verifier.
