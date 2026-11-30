@@ -21,7 +21,7 @@ const resources = [
   `${origin}/api/x402/v1/traders/BTC?rank=worst&limit=5`,
   `${origin}/api/x402/v1/traders/BTC?rank=largest&limit=5`,
   `${origin}/api/x402/v1/traders/BTC?rank=risk&limit=5`,
-  `${origin}/api/x402/v1/trader-profile/0x0ddf9bae2af4b874b96d287a5ad42eb47138a902?range=30d`,
+  `${origin}/api/x402/v1/trader-profile/0x0000000000000000000000000000000000000000?range=30d`,
   `${origin}/api/x402/v1/market-risk/BTC?scope=current`,
 ];
 const client = new AgentCapabilityClient(gatewayUrl, process.env.ACM_API_KEY ? { apiKey: process.env.ACM_API_KEY } : {});

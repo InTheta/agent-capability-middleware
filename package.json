@@ -23,6 +23,8 @@
   "homepage": "https://github.com/InTheta/agent-capability-middleware#readme",
   "files": [
     "dist",
+    "assets/ohnode-acm.svg",
+    "assets/acm-x402-workflow.png",
     "README.md",
     "LICENSE"
   ],
