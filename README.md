@@ -11,8 +11,8 @@ Agent Capability Middleware is an Apache-2.0 SDK for teams integrating paid APIs
 > testnet** only. Seller and data-exchange helpers are experimental local previews. They do not
 > settle payments or prove buyer demand.
 
-SDK preview: [`v0.1.0-preview.25`](docs/releases/v0.1.0-preview.25.md). The install commands
-below need that immutable tag to be published.
+The published [`v0.1.0-preview.25`](docs/releases/v0.1.0-preview.25.md) GitHub tag provides the
+SDK and older CLI commands. The [local MCP demo](#connect-an-mcp-agent) uses a newer pinned GitHub commit.
 
 ## The whole idea in one example
 
@@ -30,7 +30,7 @@ three objects.
 | Payee | `0x733f40A4FA0cd13d59aBADE04b9eD2e9acAc6457` |
 | Expected schema | `market_risk_snapshot.v1` |
 
-**2. The human grant.** The operator approves a scoped, expiring, revocable grant. The protected gateway holds the payer key. The grant sets the spend, domain, category and settlement limits. The agent presents the grant ID with the exact request and expected quote.
+**2. The human grant.** A human operator issues a scoped, expiring, revocable grant through the protected gateway. The protected gateway holds the payer key. The grant sets the spend, domain, category and settlement limits. The agent presents the grant ID with the exact request and expected quote.
 
 ```ts
 const recipe = {
@@ -97,21 +97,22 @@ See the [availability matrix](docs/availability.md).
 
 ## Connect an MCP agent
 
-The local MCP server is available from this source tree. The published `preview.25` tag predates it.
-Build the CLI with `npm ci` and `npm run build`, then point your MCP host at the built file:
+Launch the synthetic stdio server with Node.js 20+ and npm. The pinned archive includes the
+built CLI.
 
-```json
-{
-  "mcpServers": {
-    "ohnode-acm": {
-      "command": "node",
-      "args": ["/absolute/path/to/agent-capability-middleware/dist/cli.js", "mcp"]
-    }
-  }
-}
+```sh
+npx --yes https://github.com/InTheta/agent-capability-middleware/archive/894ba52382b40883774185e83cfd3ca510d361b0.tar.gz mcp
 ```
 
-Ask your agent to call `get_btc_market_risk` with a fresh UUID v4 as `idempotencyKey`. Expect a synthetic snapshot, a mock receipt and `spent: false`. A protected Base Sepolia purchase uses a grant configured by an operator. [MCP setup and retry behavior](docs/mcp-stdio.md)
+This process waits for JSON-RPC on stdin. Configure your MCP host to run `npx` with the three
+arguments shown above. Leave the ACM testnet settings unset for the demo.
+
+Ask the agent to call `get_btc_market_risk` with a lowercase UUID v4 as `idempotencyKey`. Expect
+one synthetic snapshot, a mock receipt and `spent: false`. The local server exposes one tool.
+The SDK separately supports five paid MCP tool names through a protected Base Sepolia gateway.
+A human operator must issue a bounded grant before an agent can use that gateway.
+
+See [MCP host configuration, Windows setup and a runnable transcript](docs/mcp-stdio.md).
 
 ## How ACM compares
 
@@ -124,6 +125,7 @@ ACM combines a human-issued grant, an exact x402 purchase request, and an audita
 | No-spend catalog and quote check (`acm doctor`, `acm inspect`) | Implemented |
 | Exact request plans for nine Omni x402 route templates (`acm recipes`) | Implemented |
 | Grant, pay, receipt, revoke and deny through a protected payer | Implemented on Base Sepolia |
+| One local stdio MCP tool (`acm mcp`) | Synthetic by default, with operator-configured Base Sepolia opt-in |
 | Five bounded paid Omni MCP tools ([`consumeX402McpTestnet`](docs/sdk-api.md#consume-a-paid-mcp-tool)) | Implemented on Base Sepolia |
 | Mainnet spending | Not claimed |
 | Developer and user seller offers (`acm demo developer-seller`, `user-seller`, `exchange`) | Experimental, local only |

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import test from "node:test";
 
@@ -73,6 +74,8 @@ test("stdio lifecycle, strict tool schema and deterministic synthetic receipt", 
     -32700, -32600, undefined, -32002, undefined, -32002,
   ]);
   assert.deepEqual(messages[4].result.capabilities, { tools: {} });
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(messages[4].result.serverInfo, { name: "acm-stdio", version });
   assert.equal(messages[4].result.protocolVersion, "2025-03-26");
   const [tool] = messages[6].result.tools;
   assert.equal(messages[6].result.tools.length, 1);

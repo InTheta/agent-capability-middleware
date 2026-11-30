@@ -139,7 +139,7 @@ export async function runStdioMcp(input, write, env) {
             return respond({
                 protocolVersion: protocolVersions.includes(params.protocolVersion) ? params.protocolVersion : protocolVersions[0],
                 capabilities: { tools: {} },
-                serverInfo: { name: "acm-stdio", version: "1.0.0" },
+                serverInfo: { name: "acm-stdio", version: "0.1.0-preview.25" },
             });
         }
         if (phase !== "ready")
