@@ -34,4 +34,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package:smoke
+      - run: node --test tests/mcp-stdio.test.mjs
       - run: npm run artifact:check

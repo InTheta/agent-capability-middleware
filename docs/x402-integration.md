@@ -46,7 +46,7 @@ Budget should be reserved transactionally before signing. Ambiguous settlement n
 
 ## Preview behavior
 
-Public resource discovery and challenge inspection are read-only. The public reference server does not sign or settle payments. Funded testnet execution belongs in a protected gateway deployment and must never require placing a private key in this SDK repository.
+Public resource discovery and challenge inspection are read-only. The public reference server demonstrates scoped context access with in-memory grants and attribute review. It has no payment endpoint or payer custody. Funded testnet execution belongs in a protected gateway deployment and must never require placing a private key in this SDK repository.
 
 The standalone `searchCdpX402Bazaar` and `listCdpX402MerchantResources` helpers call Coinbase's public discovery API without credentials. A seller appears only after it declares valid Bazaar metadata and settles through the CDP facilitator; an x402.org test settlement is not a CDP listing.
 

@@ -135,7 +135,7 @@ const nearestEvent = createOmniX402Recipe({
 });
 const btcPositions = createOmniX402Recipe({
   kind: "trader_profile",
-  address: "0x0ddf9bae2af4b874b96d287a5ad42eb47138a902",
+  address: "0x0000000000000000000000000000000000000000",
   range: "30d", view: "positions", symbol: "BTC", limit: 10,
 });
 ```
