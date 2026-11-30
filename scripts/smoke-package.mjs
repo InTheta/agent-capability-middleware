@@ -78,6 +78,36 @@ try {
   }
   process.stdout.write("EXTERNAL_CLI_SMOKE_OK\n");
 
+  const mcpInput = [
+    { id: 1, method: "initialize", params: {
+      protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "package-smoke", version: "1" },
+    } },
+    { method: "notifications/initialized" },
+    { id: 2, method: "tools/call", params: {
+      name: "get_btc_market_risk",
+      arguments: { idempotencyKey: "83e04b20-c2b8-4c87-b52e-81883e74d139" },
+    } },
+  ].map((message) => JSON.stringify({ jsonrpc: "2.0", ...message })).join("\n") + "\n";
+  const mcpEnv = { ...process.env };
+  delete mcpEnv.ACM_CONFIRM_TESTNET_SPEND;
+  delete mcpEnv.ACM_GATEWAY_URL;
+  delete mcpEnv.ACM_API_KEY;
+  delete mcpEnv.ACM_MCP_GRANT_ID;
+  const mcpOutput = runInstalledCli(["mcp"], {
+    input: mcpInput,
+    env: mcpEnv,
+    timeout: 10_000,
+  });
+  if (!mcpOutput) throw new Error("Packed MCP CLI returned no protocol messages");
+  const mcpMessages = mcpOutput.trimEnd().split("\n").map(JSON.parse);
+  const mcpResult = JSON.parse(mcpMessages[1]?.result?.content?.[0]?.text ?? "{}");
+  if (mcpMessages.length !== 2 || mcpMessages[1].id !== 2 || mcpMessages[1].result?.isError ||
+      mcpResult.mode !== "synthetic" || mcpResult.spent !== false ||
+      !mcpResult.receiptId?.startsWith("mock_acm_mcp_btc_market_risk_")) {
+    throw new Error("Installed ACM MCP did not return a synthetic mock receipt");
+  }
+  process.stdout.write("EXTERNAL_MCP_CLI_SMOKE_OK\n");
+
   const recipesOutput = runInstalledCli(["recipes"]);
   const recipeReport = JSON.parse(recipesOutput);
   if (
@@ -99,15 +129,15 @@ try {
   await rm(temporaryDirectory, { recursive: true, force: true });
 }
 
-function runNpm(arguments_, cwd = process.cwd()) {
-  const result = spawnSync(process.execPath, [npmCli, ...arguments_], { cwd, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(result.stderr || result.stdout);
+function runNpm(arguments_, cwd = process.cwd(), options = {}) {
+  const result = spawnSync(process.execPath, [npmCli, ...arguments_], { cwd, encoding: "utf8", ...options });
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
   return result.stdout;
 }
 
-function runInstalledCli(arguments_) {
+function runInstalledCli(arguments_, options) {
   const execArguments = npmCli.includes("pnpm")
     ? ["exec", "acm", ...arguments_]
     : ["exec", "--", "acm", ...arguments_];
-  return runNpm(execArguments, temporaryDirectory);
+  return runNpm(execArguments, temporaryDirectory, options);
 }

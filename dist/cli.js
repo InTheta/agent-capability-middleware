@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createDeveloperServiceOffer, createUserCapabilityOffer, LocalCapabilityDirectory, listOmniAgentRecipes, requireFreshPaidResult, runDesignPartnerCheck, searchCdpX402Bazaar, } from "./index.js";
+import { runStdioMcp } from "./mcp-stdio.js";
 const command = process.argv[2] ?? "help";
 if (command === "help" || command === "--help" || command === "-h") {
     printHelp();
@@ -109,6 +110,24 @@ else if (command === "demo") {
         process.exitCode = 1;
     }
 }
+else if (command === "mcp") {
+    if (process.argv.length !== 3) {
+        console.error(JSON.stringify({ code: "invalid_cli_arguments", message: "Launch with acm mcp." }));
+        process.exitCode = 1;
+    }
+    else {
+        try {
+            await runStdioMcp(process.stdin, (message) => process.stdout.write(message), process.env);
+        }
+        catch {
+            console.error(JSON.stringify({
+                code: "mcp_unavailable",
+                message: "Check stdio and the protected gateway configuration for testnet mode.",
+            }));
+            process.exitCode = 1;
+        }
+    }
+}
 else if (command === "partner-check") {
     try {
         const major = Number(process.version.match(/^v(\d+)/)?.[1] ?? 0);
@@ -149,6 +168,7 @@ Usage:
   acm recipes  Print bounded calls across all nine real Omni x402 products. No payment.
   acm demo buyer|developer-seller|user-seller|exchange
                 Run a local, keyless product flow. No payment.
+  acm mcp      Serve the local stdio MCP tool. Synthetic by default.
   acm partner-check
                 Validate the installed package and live canonical Bazaar contract. No spend by default.
 

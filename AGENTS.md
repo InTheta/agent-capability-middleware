@@ -43,6 +43,10 @@
 - Keep installed `acm partner-check` no-spend by default. Its funded path must require both a
   protected gateway URL and `ACM_CONFIRM_TESTNET_SPEND=yes`, return no paid body or credential in
   its report, revoke after success, and prove the next request creates no settlement.
+- Keep installed acm mcp synthetic by default, with no gateway or seller request.
+  Local tool input is limited to the idempotency key for the canonical BTC market-risk GET.
+  Testnet requires explicit operator opt-in, a configured protected gateway, and a pre-existing
+  bounded grant. Reconcile unknown outcomes before retrying the same idempotency key.
 - Keep generated `dist/` tracked while the preview is installed directly from GitHub. Git-hosted
   package managers must not need to run an unapproved `prepare` script merely to expose the CLI.
 - Add a focused request-shape test for every public client method.
