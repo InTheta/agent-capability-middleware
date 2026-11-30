@@ -1,141 +1,139 @@
 # Agent Capability Middleware
 
-Give an AI agent permission to buy **one exact x402 resource** under a bounded grant—without giving the agent a wallet key.
+Let an AI agent buy **one exact x402 resource** after a human grants it, and get back a
+**receipt** you can audit, without giving the agent a wallet key.
 
-**x402 moves money; ACM governs authority.**
+**x402 moves money. ACM governs authority.**
 
-> Developer preview. The protected buyer flow is implemented and tested on Base Sepolia. Seller and data-exchange helpers are experimental local previews; they do not settle payments or prove buyer demand.
+> Developer preview. The protected buyer flow is implemented and tested on **Base Sepolia
+> testnet** only. Seller and data-exchange helpers are experimental local previews. They do not
+> settle payments or prove buyer demand.
 
-SDK preview: [`v0.1.0-preview.25`](docs/releases/v0.1.0-preview.25.md).
-The installation commands below require that immutable tag to be published.
+SDK preview: [`v0.1.0-preview.25`](docs/releases/v0.1.0-preview.25.md). The install commands
+below need that immutable tag to be published.
 
-Public CLI/SDK access is not public gateway access. See the [availability and integration matrix](docs/availability.md)
-for package differences, current recipe coverage, and the private-dashboard boundary.
+## The whole idea in one example
 
-## Test ACM — no wallet required
+A person wants their agent to fetch one current BTC market-risk snapshot. ACM turns that into
+three objects.
 
-Start with the [short tester guide](docs/test-acm.md): check the live catalog, inspect a local
-synthetic buyer result, and tell us what worked or where you got stuck. No account or gateway
-access is needed. Commands work in PowerShell and Bash; allow time for the first download.
+**1. The exact resource.** The agent can pay for this, and nothing else:
 
-[Send tester feedback](https://github.com/InTheta/agent-capability-middleware/issues/new?template=tester-feedback.yml).
-A private Base Sepolia pilot is optional and separately arranged with an operator.
+| Field | Value |
+|---|---|
+| Resource | `GET https://omniterminal.app/api/x402/v1/market-risk/BTC?scope=current` |
+| Price | `0.010` USDC |
+| Network | Base Sepolia (`eip155:84532`) |
+| Asset | Base Sepolia USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Payee | `0x733f40A4FA0cd13d59aBADE04b9eD2e9acAc6457` |
+| Expected schema | `market_risk_snapshot.v1` |
 
-## No-spend catalog check
+**2. The human grant.** The person approves a scoped, expiring, revocable grant. The agent
+holds only the grant ID. The protected gateway holds the payer key.
 
-Requirements: Node.js 20+ and internet access. No clone, account, wallet, or private key is required.
-
-```bash
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz doctor \
-  > acm-no-spend-report.json
+```ts
+const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
+const grant = await acm.createGrant(
+  createOmniRecipeGrant("agent_research_bot", [recipe], { expiresInSeconds: 600 }),
+);
+// scopes: ["x402.pay"]
+// spendPolicy: { currency: "USDC", perRequestMax: 0.01, dailyMax: 0.01, approvalRequiredAbove: 0.01 }
+// resourcePolicy: { allowedDomains: ["omniterminal.app"], allowedCategories: ["market_intelligence"] }
+// settlementPolicy: Base Sepolia, USDC only
 ```
 
-Success means the report contains:
+**3. The receipt.** The agent receives data only when the payment settled, the gateway
+returned a receipt, and the body is fresh and has the expected schema.
 
-```json
-{
-  "ok": true,
-  "mode": "live_no_spend",
-  "canonicalRoutes": 9,
-  "spent": false,
-  "secretsIncluded": false
-}
+```ts
+const result = await acm.consumeX402Testnet(
+  createOmniPaymentRequest(grant.id, recipe, crypto.randomUUID()),
+);
+const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
+// result.decision === "paid", result.receiptId, result.auditEventId
+await acm.revokeGrant(grant.id); // the next request is denied and does not settle
 ```
 
-The check reads Coinbase's public x402 Bazaar catalog, confirms all nine canonical Omni routes, and validates the current `0.010` Base Sepolia USDC market-risk quote. It creates no signature or payment.
+Before it signs, the gateway checks the grant, exact URL, purpose, amount, network, asset,
+payee, expiry, idempotency key, approval state and revocation state. If any of them change,
+the request is denied. `requireFreshPaidResult` validates the ACM response. It does not
+independently verify the chain transaction.
 
-## Local synthetic buyer preview
+## Try it without a wallet
+
+You need Node.js 20+ and internet access. You do not need a clone, account, wallet, key or funds.
 
 ```bash
+npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz doctor
 npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo buyer
 ```
 
-The deterministic preview validates a fresh, schema-matched synthetic paid result. It does not create or revoke a real grant, contact a seller, or settle a payment. Any `0xmock_...` receipt is deliberately not a chain transaction. Grant creation, revocation, and denial are checked separately in the controlled paid test.
+- `doctor` reads Coinbase's public x402 Bazaar catalog and checks the nine canonical Omni
+  routes and the `0.010` USDC quote above. Success shows `ok: true`, `mode: "live_no_spend"`,
+  `spent: false` and `secretsIncluded: false`. It creates no signature or payment.
+- `demo buyer` validates a synthetic `market_risk_snapshot.v1` result locally. Its
+  `0xmock_...` receipt is deliberately not a chain transaction, and it creates no real grant.
 
-## Install as a dependency
+The step-by-step path is in **[Getting started](docs/getting-started.md)**. For a short tester
+run, see [Test ACM](docs/test-acm.md), then
+[send feedback](https://github.com/InTheta/agent-capability-middleware/issues/new?template=tester-feedback.yml).
+Stopped or failed runs are useful too.
+
+## Install
 
 ```bash
 npm install github:InTheta/agent-capability-middleware#v0.1.0-preview.25
 ```
 
-```ts
-import {
-  AgentCapabilityClient,
-  createOmniPaymentRequest,
-  createOmniX402Recipe,
-  requireFreshPaidResult,
-} from "@agent-capability-middleware/sdk";
+Installing grants no authority and enables no spending. A real paid call needs a protected
+ACM gateway URL from an operator. The public CLI and SDK do not include public gateway access.
+See the [availability matrix](docs/availability.md).
 
-const acm = new AgentCapabilityClient(process.env.ACM_GATEWAY_URL!, {
-  apiKey: process.env.ACM_API_KEY,
-});
+## How ACM compares
 
-const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
-const request = createOmniPaymentRequest(
-  "grant_approved_by_user",
-  recipe,
-  crypto.randomUUID(),
-);
+Several agent-payment efforts address authorization. ACM is narrower than most of them. It sits
+in front of an x402 payer and binds one human grant to one exact paid HTTP or MCP resource,
+then returns a receipt and audit event. Read the [source-linked comparison](docs/comparison.md)
+covering x402, Coinbase agent wallets, AP2, the Agentic Commerce Protocol, Visa Intelligent
+Commerce and Skyfire. It also explains where ACM composes with these rather than competing.
 
-const result = await acm.consumeX402Testnet(request);
-const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
-```
+## Status
 
-The gateway—not the SDK or agent—holds the payer key. It checks the grant, exact URL, purpose, amount, network, asset, payee, expiry, idempotency key, approval state, and revocation state before settlement.
+| Capability | Status |
+|---|---|
+| No-spend catalog and quote check (`acm doctor`, `acm inspect`) | Implemented |
+| Exact request plans for nine Omni x402 route templates (`acm recipes`) | Implemented |
+| Grant, pay, receipt, revoke and deny through a protected payer | Implemented on Base Sepolia |
+| Five bounded paid Omni MCP tools ([`consumeX402McpTestnet`](docs/sdk-api.md#consume-a-paid-mcp-tool)) | Implemented on Base Sepolia |
+| Mainnet spending | Not claimed |
+| Developer and user seller offers (`acm demo developer-seller`, `user-seller`, `exchange`) | Experimental, local only |
+| Hosted vault, production identity, user-data marketplace, auctions | Not in this repository |
 
-## Optional private testnet pilot
-
-This is not a public signup or part of the no-wallet test. Express interest through the tester
-feedback form; an operator must separately arrange protected access and confirm a dedicated
-Base Sepolia payer is ready. Only then follow the [private-pilot checklist](docs/design-partner-checklist.md).
-The pilot checks a real testnet purchase, fresh schema-matched response, receipt, revocation,
-and denial before a second settlement. Return reviewed reports privately to your operator.
-No mainnet funds or payer keys are needed from a tester.
-
-## What you can build now
-
-| Goal | Command or guide | Status |
-|---|---|---|
-| Validate all nine live Bazaar routes without paying | `acm doctor` | Implemented |
-| Inspect one live Bazaar route without paying | `acm inspect` | Implemented |
-| Build exact calls across all nine Omni x402 products | `acm recipes` | Implemented |
-| Buy through a protected, policy-bound payer | [Getting started](docs/getting-started.md) | Implemented on Base Sepolia |
-| Buy a bounded Omni MCP tool through the protected payer | [`consumeX402McpTestnet`](docs/sdk-api.md#consume-a-paid-mcp-tool) | Implemented on Base Sepolia |
-| Charge agents for a developer API | `acm demo developer-seller` | Experimental local offer helper |
-| Offer a user-confirmed minimum-disclosure capability | `acm demo user-seller` | Experimental local offer helper |
-| Compare both offer types | `acm demo exchange` | Experimental local directory |
-
-The nine canonical Omni templates cover targeted and market-wide AI news, exact time windows,
-all bounded liquidation views, all seven trader ranks, public trader-profile projections,
-15/60-minute composite market risk, candles with optional liquidation overlay, current market
-entity resolution, and current funding/carry. `acm recipes`
-prints 25 concrete no-spend request plans over those templates; it does not claim 25 Bazaar
-listings.
+`acm recipes` prints 25 concrete no-spend request plans over the nine templates. These are not
+25 Bazaar listings.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U["User policy"] --> G["Protected ACM gateway"]
-    A["Buyer agent"] --> G
-    G --> X["x402 service"]
-    G -. "bounded settlement" .-> B["Base USDC"]
-    G --> L["Receipt and audit"]
+    H["Human grant"] --> G["Protected ACM gateway"]
+    A["Agent (grant ID only)"] --> G
+    G -->|"exact resource"| X["x402 seller"]
+    G -. "bounded settlement" .-> B["Base Sepolia USDC"]
+    G --> R["Receipt + audit event"]
 ```
 
-MCP can carry tool calls, OAuth/OIDC can identify workloads and users, verifiable credentials can carry attestations, and x402 carries payment requirements and proofs. ACM composes existing standards rather than replacing them. The protected gateway now applies the same exact grant and payment binding to five bounded Omni MCP tools.
+ACM composes existing standards rather than replacing them. MCP carries tool calls, OAuth or
+OIDC identifies workloads and users, and x402 carries payment requirements and proofs. More detail is in
+[Architecture](docs/architecture.md) and [x402 integration](docs/x402-integration.md).
 
-## Experimental seller previews
+## Private testnet pilot (optional)
 
-ACM also explores the other side of the market: a developer can describe a paid API, and a user can offer a confirmed, minimized capability under **Free, Paid, Ask, or Deny** policy. These helpers are useful for product design and local testing, but they are not yet hosted settlement, fulfilment, an auction, or a production data marketplace.
-
-```bash
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo developer-seller
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo user-seller
-npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo exchange
-```
-
-See [runnable examples](docs/examples.md) and the [user seller preview](docs/user-seller-agent.md).
+This is not a public signup. Use the feedback form to express interest. An operator must
+arrange protected access and confirm a dedicated Base Sepolia payer first. Then follow the
+[private-pilot checklist](docs/design-partner-checklist.md). It checks one real testnet
+purchase, the receipt, revocation and denial before a second settlement. No mainnet funds or
+payer keys are needed from you.
 
 ## Verify the repository
 
@@ -146,32 +144,28 @@ npm ci
 npm run verify
 ```
 
-Verification type-checks the SDK and a consumer, runs the test suite and privacy checks, exercises the examples, packs and installs the package in a clean temporary project, and checks the CLI and fresh-developer lifecycle.
-CI also rebuilds the committed `dist/` directory and fails if the shipped GitHub-install artifact
-does not exactly match the TypeScript source.
+Verification type-checks the SDK and a consumer, runs tests and privacy checks, exercises the
+examples, and installs the packed package in a clean temporary project. CI also fails if the
+committed `dist/` differs from the TypeScript source. No step spends funds.
 
 ## Boundaries
 
-This repo contains the public SDK, request builders, local evidence minimizer, experimental offer helpers, examples, and tests. It does **not** contain private keys, a hosted vault, production identity verification, a live user-data marketplace, guaranteed user revenue, or a production fraud/risk control plane.
+This repository contains the public SDK, request builders, a local evidence minimizer,
+experimental offer helpers, examples and tests. It does **not** contain private keys, payer
+custody, a hosted vault, production identity verification, a live user-data marketplace,
+guaranteed user revenue or a production risk control plane.
 
 ## Documentation
 
-- [Test ACM — no wallet required](docs/test-acm.md)
-- [Getting started](docs/getting-started.md)
-- [Runnable examples](docs/examples.md)
-- [Omni agent recipes](docs/omni-agent-recipes.md)
-- [SDK API](docs/sdk-api.md)
-- [x402 integration](docs/x402-integration.md)
-- [Architecture](docs/architecture.md)
-- [Privacy-safe learning](docs/privacy-safe-learning.md)
-- [Security](SECURITY.md)
-- [Roadmap](docs/roadmap.md)
+- [Getting started: one resource, one grant, one receipt](docs/getting-started.md)
+- [Test ACM without a wallet](docs/test-acm.md)
+- [Comparison with other agent-payment approaches](docs/comparison.md)
+- [SDK API](docs/sdk-api.md) · [Runnable examples](docs/examples.md) · [Omni agent recipes](docs/omni-agent-recipes.md)
+- [x402 integration](docs/x402-integration.md) · [Architecture](docs/architecture.md)
+- [Privacy-safe learning](docs/privacy-safe-learning.md) · [Security](SECURITY.md) · [Roadmap](docs/roadmap.md)
+
+Preview.25 prices news recipes at `0.010` USDC and adds `get_premarket_roundup` (`0.100` USDC)
+to the five-tool paid MCP union. Preview.24 stays immutable with its historical news price and
+four-tool union.
 
 Apache-2.0 licensed.
-
-
-Preview.25 binds news recipes to 0.010 USDC and includes
-`get_premarket_roundup` (0.100 USDC) in the five-tool paid MCP union. Preview.24
-remains immutable with its historical news price and four-tool union; upgrade
-before using the news recipe at the reviewed current price. Installation does
-not grant authority or enable spending. No key enters the SDK.

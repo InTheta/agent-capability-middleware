@@ -1,13 +1,22 @@
-# Getting started
+# Getting started: one resource, one grant, one receipt
 
-Just testing? Start with [Test ACM — no wallet required](test-acm.md). Feedback is welcome even
-if you stop before integrating or trying a private testnet pilot.
+Just testing? Start with [Test ACM without a wallet](test-acm.md). Feedback is welcome even
+if you stop before integrating.
 
-This guide follows one path: **discover → grant → pay → validate → revoke**.
+This guide follows one purchase from start to finish:
 
-Requirements: Node.js 20+ and npm. The first two steps require no account, wallet, private key, or payment.
+1. **Resource.** Pick one exact x402 resource and check its quote without spending.
+2. **Grant.** A human approves a scoped, expiring, revocable grant for that resource.
+3. **Receipt.** The agent buys through a protected gateway and accepts data only with a receipt.
+4. **Revoke.** Revoking the grant makes the next request fail without settling.
 
-## 1. Check the live catalog without spending
+The example resource is the current BTC market-risk snapshot:
+`GET https://omniterminal.app/api/x402/v1/market-risk/BTC?scope=current` for `0.010` USDC on
+Base Sepolia (`eip155:84532`). It returns `market_risk_snapshot.v1`.
+
+You need Node.js 20+ and npm. Steps 1 and 2 need no account, wallet, private key or payment.
+
+## 1. Check the resource without spending
 
 Run the pinned preview from any empty directory:
 
@@ -28,21 +37,22 @@ Success requires:
 }
 ```
 
-This checks Coinbase's public x402 Bazaar catalog, the nine canonical Omni route templates, and the exact Base Sepolia quote. It does not sign or settle a transaction.
+The check reads Coinbase's public x402 Bazaar catalog, confirms the nine canonical Omni route
+templates, and validates the exact Base Sepolia quote for the resource above. It does not sign
+or settle a transaction.
 
-## 2. Preview a synthetic buyer result locally
+## 2. Preview the receipt check locally
 
 ```bash
 npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo buyer
 ```
 
 Expected outcome: `ACM_BUYER_DEMO_OK`, with `spent: false` and
-`acceptedSchema: "market_risk_snapshot.v1"`. This validates a synthetic paid result; it does
-not create or revoke a real grant, contact a seller, or prove settlement. The local
-`0xmock_...` receipt is not a blockchain transaction. The optional controlled test checks
-the actual grant, payment, revocation, and denial flow.
+`acceptedSchema: "market_risk_snapshot.v1"`. This validates a synthetic paid result. It does
+not create or revoke a real grant, contact a seller or prove settlement. The local
+`0xmock_...` receipt is not a blockchain transaction.
 
-## 3. Add ACM to an agent
+## 3. Write the agent code
 
 ```bash
 mkdir acm-example && cd acm-example
@@ -56,6 +66,7 @@ Create `buy-market-risk.mjs`:
 import {
   AgentCapabilityClient,
   createOmniPaymentRequest,
+  createOmniRecipeGrant,
   createOmniX402Recipe,
   requireFreshPaidResult,
 } from "@agent-capability-middleware/sdk";
@@ -64,24 +75,39 @@ const acm = new AgentCapabilityClient(process.env.ACM_GATEWAY_URL, {
   apiKey: process.env.ACM_API_KEY,
 });
 
+// The exact resource: URL, price, network, asset, payee and schema.
 const recipe = createOmniX402Recipe({ kind: "market_risk", symbol: "BTC" });
-const request = createOmniPaymentRequest(
-  "grant_approved_by_user",
-  recipe,
-  crypto.randomUUID(),
+
+// The human grant: x402.pay only, capped at this recipe's price, expiring in 10 minutes.
+const grant = await acm.createGrant(
+  createOmniRecipeGrant("agent_market_risk", [recipe], { expiresInSeconds: 600 }),
 );
 
-const result = await acm.consumeX402Testnet(request);
-const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
+// The purchase: the gateway checks the grant and the exact quote before it signs.
+const result = await acm.consumeX402Testnet(
+  createOmniPaymentRequest(grant.id, recipe, crypto.randomUUID()),
+);
 
-console.log({ schema: data.schema, freshness: data.freshness.status });
+// The receipt: data is returned only if paid, receipted, fresh and schema-matched.
+const data = requireFreshPaidResult(result, { expectedSchema: recipe.schema });
+console.log({ receiptId: result.receiptId, auditEventId: result.auditEventId, schema: data.schema });
+
+// Revoke: any later request with this grant is denied and does not settle.
+await acm.revokeGrant(grant.id);
 ```
 
-The agent sends intent and grant metadata. It never receives the payer private key.
+The agent sends intent and a grant ID. It never receives the payer private key. A gateway may
+answer `needs_user_approval` with an `approvalId`. In that case the human approves the request
+and the agent repeats it with that ID. If the resource, network, asset, payee or currency changes,
+or the amount increases, the gateway denies the request.
 
-## 4. Complete the controlled Base Sepolia test
+Do not run this file until step 4 gives you a protected gateway.
 
-Stop until an ACM operator provides a protected gateway URL and confirms its dedicated testnet payer is funded.
+## 4. Run the controlled Base Sepolia test
+
+Stop here until an ACM operator gives you a protected gateway URL and confirms its dedicated
+testnet payer is funded. The packaged `partner-check` runs the whole
+resource → grant → receipt → revoke → deny sequence and writes a redacted report.
 
 ```bash
 export ACM_GATEWAY_URL='https://provided-gateway.example'
@@ -97,28 +123,36 @@ If the assigned deployment enforces a workload key, enter it through a hidden pr
 printf 'ACM API key: '; IFS= read -r -s ACM_API_KEY; printf '\n'; export ACM_API_KEY
 ```
 
-The paid report must show a public receipt, an ACM audit event, fresh `market_risk_snapshot.v1` data, `grant_revoked`, no second settlement, and no included secrets. Follow the complete [external developer checklist](design-partner-checklist.md).
+The paid report must show a public receipt, an ACM audit event, fresh
+`market_risk_snapshot.v1` data, `grant_revoked`, no second settlement and no included secrets.
+Follow the complete [external developer checklist](design-partner-checklist.md).
 
-## What ACM enforces
+## What the gateway enforces
 
 - exact resource and purpose;
 - maximum amount and daily budget;
-- network, asset, and receiving address;
+- network, asset and receiving address;
 - grant expiry and revocation;
 - idempotency and replay protection;
 - approval policy; and
-- response freshness and schema before agent use.
+- response freshness and schema before the agent uses it.
+
+`requireFreshPaidResult` validates the ACM response contract. It is not an independent chain
+receipt verifier.
 
 ## Safety rules
 
 - Keep workload credentials server-side.
 - Never put a wallet private key in the SDK, CLI, agent prompt, or `.env` shared with a tester.
-- Stop on an uncertain payment result; do not blindly retry.
+- Stop on an uncertain payment result. Do not retry blindly.
 - Return only redacted acceptance reports.
 
-## Optional experimental previews
+## Next
 
-These are local offer-policy helpers, not live settlement or marketplace claims:
+- [How ACM compares](comparison.md) with x402 wallets, AP2, ACP, Visa and Skyfire.
+- [SDK API](sdk-api.md), including [paid MCP tools](sdk-api.md#consume-a-paid-mcp-tool).
+- Optional experimental seller previews. These are local offer-policy helpers, not live
+  settlement or marketplace claims:
 
 ```bash
 npx --yes https://github.com/InTheta/agent-capability-middleware/archive/refs/tags/v0.1.0-preview.25.tar.gz demo developer-seller
