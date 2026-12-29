@@ -5,6 +5,7 @@ ACM is a developer preview. The tagged preview.25 and the pinned MCP archive are
 | Surface | Access | First step |
 |---|---|---|
 | Public CLI and SDK, `@agent-capability-middleware/sdk` | Public GitHub archive, Node 20+, no account or wallet for no-spend commands | [Test ACM](test-acm.md) |
+| Payment authorization and [example HTTP backend](payment-backend.md) | Public source on `main` (preview.26), simulated provider only | `npm run example:payment` in an installed checkout |
 | Public local buyer preview | Synthetic result validation; no gateway, grant mutation or payment | `acm demo buyer` |
 | Local stdio MCP server | One synthetic BTC market-risk tool from a pinned GitHub commit newer than preview.25 | [MCP setup](mcp-stdio.md) |
 | Paid SDK calls, including five supported gateway MCP tool names | Separately provisioned protected Base Sepolia gateway and bounded grant issued by a human operator | [Private testnet checklist](design-partner-checklist.md) |

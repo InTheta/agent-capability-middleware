@@ -3,6 +3,36 @@
 This is the complete reference. New integrations should begin with the
 [five-minute buyer quickstart](getting-started.md), then return here for method details.
 
+## Payment authorization
+
+The preview.26 source on `main` exports `authorizePayment`, `PaymentIntent`, `PaymentApproval` and `PaymentDecision`. See the [local backend example](payment-backend.md). The preview.25 tag predates these exports.
+
+```ts
+import { authorizePayment, type PaymentIntent } from "@agent-capability-middleware/sdk";
+
+const intent: PaymentIntent = {
+  accountId: "account_1",
+  agentId: "agent_1",
+  provider: "sandbox-gbp",
+  recipient: "supplier_123",
+  currency: "GBP",
+  amountMinor: 2450,
+  purpose: "Invoice 482",
+  idempotencyKey: "invoice-482-attempt-1",
+};
+
+// The payment app supplies approval and consume from its trusted backend.
+const decision = await authorizePayment(intent, approval, consume);
+if (decision.allowed) {
+  await submitToProvider(decision.payment);
+}
+```
+
+- `intent` must contain exactly the eight fields shown. Use a positive safe integer in minor units and a provider ID that resolves to one fixed rail, network and asset configuration. Reject values outside the safe integer range before conversion.
+- `approval` is a server-loaded record with `approvalId`, `approvedBy`, `status: "approved"`, an `expiresAt` Unix timestamp in milliseconds and the reviewed `payment`. Authenticate the caller independently. Every payment field must match the stored instruction.
+- `consume(approvalId, accountId, idempotencyKey)` returns a promise. Check current approval status and expiry, then atomically claim both the approval ID and the account-scoped idempotency key in durable storage. Resolve to `true` only after commit. Return `false` for a duplicate and throw on storage failure.
+- On success, submit only the frozen `decision.payment`. The helper neither calls a provider nor proves settlement. On denial, stop. Reasons include `invalid_intent`, `invalid_approval`, `expired`, `mismatch`, `already_used` and `unavailable`. Reconcile uncertain claims before retrying, including expiry during a reservation.
+
 ## CLI
 
 | Command | Purpose |

@@ -26,7 +26,11 @@
 - installed `acm partner-check` v3 with no-spend live catalog validation, an explicitly armed
   funded Base Sepolia path, redacted JSON evidence, revocation proof, and no clone requirement.
 
+- [payment authorization](payment-backend.md) in a local HTTP example with a simulated provider on the preview.26 source branch.
+
 ## Next
+
+- exercise a partner sandbox adapter with durable approval consumption, retries, reconciliation and refund evidence;
 
 - npm trusted publishing with provenance;
 - two controlled external-developer completions of the canonical market-risk flow;
