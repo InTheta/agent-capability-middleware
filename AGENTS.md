@@ -56,3 +56,5 @@
 Omni preview.25 pricing: news recipes use 0.010 USDC; preserve 0.001 for entity
 resolution. The bounded MCP union includes published premarket research at 0.100
 USDC. Keep historical immutable preview coverage separate from the current versioned package contract.
+
+For provider-neutral payments, require a server-authenticated human approval and atomic consumption. Keep the local HTTP rehearsal simulated and reject changed terms or repeat attempts.

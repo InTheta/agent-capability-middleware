@@ -2,6 +2,8 @@
 
 Start with the buyer path. Seller and exchange examples are clearly separated because they are experimental local previews.
 
+For a payment app with its own processor, [run the HTTP backend example](payment-backend.md) from a source checkout. It exercises authorization locally with a simulated provider.
+
 ## 1. Live Bazaar discovery — no spend
 
 From any empty directory with Node.js 20+:

@@ -14,6 +14,14 @@ Agent Capability Middleware is an Apache-2.0 SDK for teams integrating paid APIs
 The published [`v0.1.0-preview.25`](docs/releases/v0.1.0-preview.25.md) GitHub tag provides the
 SDK and older CLI commands. The [local MCP demo](#connect-an-mcp-agent) uses a newer pinned GitHub commit.
 
+## Choose a starting point
+
+- **Try an x402 purchase locally.** [Run the buyer demo](#try-it-without-a-wallet) to see a synthetic receipt. A protected gateway is required for a funded Base Sepolia test.
+- **Build a payment app or wallet.** [Run the local HTTP backend](docs/payment-backend.md) to check a human-approved payment before a simulated provider call. Bring your own processor or signer for execution.
+- **Connect an agent.** [Start the local MCP tool](#connect-an-mcp-agent) for a synthetic BTC snapshot.
+
+The payment backend example and authorization helper are in the preview.26 source on `main`. The pinned preview.25 commands below remain available for the x402 buyer flow.
+
 ## The whole idea in one example
 
 ![A human issues a grant. The agent requests one BTC snapshot through MCP. The gateway checks the grant and returns data with a receipt and audit ID.](./assets/acm-x402-workflow.png)
@@ -129,6 +137,7 @@ ACM combines a human-issued grant, an exact x402 purchase request, and an audita
 | Grant, pay, receipt, revoke and deny through a protected payer | Implemented on Base Sepolia |
 | One local stdio MCP tool (`acm mcp`) | Synthetic by default, with operator-configured Base Sepolia opt-in |
 | Five bounded paid Omni MCP tools ([`consumeX402McpTestnet`](docs/sdk-api.md#consume-a-paid-mcp-tool)) | Implemented on Base Sepolia |
+| Payment authorization in your own backend | [Local HTTP example](docs/payment-backend.md) with simulated execution |
 | Mainnet spending | Not claimed |
 | Developer and user seller offers (`acm demo developer-seller`, `user-seller`, `exchange`) | Experimental, local only |
 | Hosted vault, production identity, user-data marketplace, auctions | Not in this repository |

@@ -1,5 +1,7 @@
 # Getting started: one resource, one grant, one receipt
 
+Building a payment app with an existing provider? [Start the local payment backend](payment-backend.md) for a simulated payment with no gateway dependency.
+
 Just testing? Start with [Test ACM without a wallet](test-acm.md). Feedback is welcome even
 if you stop before integrating.
 
