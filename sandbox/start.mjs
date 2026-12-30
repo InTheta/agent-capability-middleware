@@ -1,12 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, existsSync, writeFileSync, renameSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { createProviders } from "./providers.mjs";
 import { openSandbox } from "./service.mjs";
+import { stripeTestTransport } from "./stripe.mjs";
 
 process.umask(0o077);
 const dir = resolve(process.env.ACM_SANDBOX_DIR || ".acm-sandbox");
 mkdirSync(dir, { recursive: true, mode: 0o700 });
-const app = openSandbox(join(dir,"payments.sqlite"));
+const stripeKey = process.env.ACM_STRIPE_TEST_KEY;
+const stripe = stripeKey ? stripeTestTransport(stripeKey) : undefined;
+const app = openSandbox(join(dir,"payments.sqlite"), createProviders({ stripe }));
 const [command = "serve", account = "demo-account"] = process.argv.slice(2);
 if (!["serve","provision"].includes(command) || !/^[a-z0-9-]{1,64}$/.test(account))
   throw new Error("Expected serve or provision and an account slug");
@@ -26,7 +30,7 @@ if (command === "provision" || !existsSync(target)) {
 }
 if (command === "serve") {
   const port = Number(process.env.ACM_SANDBOX_PORT || 8787);
-  app.server.listen(port,"127.0.0.1",() => console.log("Simulation only at http://127.0.0.1:" + app.server.address().port));
+  app.server.listen(port,"127.0.0.1",() => console.log((stripe ? "Stripe test mode" : "Simulation only") + " at http://127.0.0.1:" + app.server.address().port));
 } else {
   app.close();
 }

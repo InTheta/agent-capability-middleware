@@ -16,7 +16,7 @@ SDK and older CLI commands. The [local MCP demo](#connect-an-mcp-agent) uses a n
 
 ## Choose a starting point
 
-- **Host a sandbox.** [Run the persistent approval service](docs/self-hosted.md) with Node 22.13+, separate MCP roles, developer accounts and simulated receipts.
+- **Host a sandbox.** [Run the persistent approval service](docs/self-hosted.md) with Node 22.13+, separate MCP roles, developer accounts, refunds and an audit history. Payments are simulated by default, with an opt-in Stripe test-mode transport.
 
 - **Try an x402 purchase locally.** [Run the buyer demo](#try-it-without-a-wallet) to see a synthetic receipt. A protected gateway is required for a funded Base Sepolia test.
 - **Build a payment app or wallet.** [Run the local HTTP backend](docs/payment-backend.md) to check a human-approved payment before a simulated provider call. Bring your own processor or signer for execution.

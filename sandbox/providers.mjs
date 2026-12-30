@@ -41,39 +41,45 @@ const simulator = {
   },
 };
 
-const histories = new WeakMap();
-async function run(payment, transport, lookup) {
-  const invalid = { status: "failed", reference: "invalid_instruction" };
-  if (!payment || typeof payment !== "object") return invalid;
+function prepare(payment) {
+  if (!payment || typeof payment !== "object") return;
   const { accountId, agentId, idempotencyKey, provider, purpose, recipient } = payment;
   if (![accountId, agentId, idempotencyKey, purpose, recipient].every(
     field => typeof field === "string" && field.trim() === field && field.length && !/\p{Cc}/u.test(field)
-  )) return invalid;
+  )) return;
   const body = instruction(payment);
-  if (!body) return invalid;
+  if (!body) return;
 
   const reference = "sim_" + digest([accountId, idempotencyKey]);
   const fingerprint = digest([reference, agentId, provider, purpose, body]);
+  return { provider, reference, fingerprint, body };
+}
+
+const histories = new WeakMap();
+async function run(payment, transport, lookup) {
+  const request = prepare(payment);
+  if (!request) return { status: "failed", reference: "invalid_instruction" };
+  const { reference, fingerprint } = request;
   if (!histories.has(transport)) histories.set(transport, new Map());
   const history = histories.get(transport);
   const prior = history.get(reference);
   if (prior && prior.fingerprint !== fingerprint) return { status: "failed", reference };
-  if (prior && (!lookup || prior.status !== "pending")) return { status: prior.status, reference };
+  if (prior && (!lookup || prior.status !== "pending")) return { status: prior.status, reference: prior.reference };
 
   // Claim before awaiting transport. Timeouts require a read-only lookup.
-  const entry = prior ?? { fingerprint, status: "pending" };
+  const entry = prior ?? { fingerprint, reference, status: "pending" };
   history.set(reference, entry);
   try {
-    const request = { provider, reference, fingerprint, body };
     const reply = lookup ? await transport.lookup(request) : await transport.submit(request);
     if (entry.status === "pending" && reply?.reference === reference && reply.fingerprint === fingerprint &&
-        (reply.status === "simulated" || reply.status === "failed")) {
+        ["simulated", "test_completed", "failed"].includes(reply.status)) {
       entry.status = reply.status;
+      entry.reference = reply.providerReference ?? reference;
     }
   } catch {
     // A lost response gives no evidence about whether the provider accepted it.
   }
-  return { status: entry.status, reference };
+  return { status: entry.status, reference: entry.reference };
 }
 
 export async function dispatch(payment, transport = simulator) {
@@ -82,4 +88,23 @@ export async function dispatch(payment, transport = simulator) {
 
 export async function reconcile(payment, transport = simulator) {
   return run(payment, transport, true);
+}
+
+// Route stripe-test payments to a configured test-mode transport. Every other rail
+// stays local. Refunds follow the evidence recorded when the payment completed.
+export function createProviders({ stripe } = {}) {
+  const transport = payment => payment.provider === "stripe-test" && stripe ? stripe : simulator;
+  return {
+    dispatch: payment => dispatch(payment, transport(payment)),
+    reconcile: payment => reconcile(payment, transport(payment)),
+    canRefund: status => status === "simulated" || (status === "test_completed" && Boolean(stripe)),
+    async refund({ payment, reference, settledStatus, attempt }) {
+      if (settledStatus === "simulated") return { status: "refunded", reference: reference + "_refund" };
+      return stripe.refund(prepare(payment), reference, attempt);
+    },
+    async reconcileRefund({ payment, reference, settledStatus }) {
+      if (settledStatus === "simulated") return { status: "refunded", reference: reference + "_refund" };
+      return stripe.lookupRefund(prepare(payment), reference);
+    },
+  };
 }

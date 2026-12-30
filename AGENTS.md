@@ -58,3 +58,5 @@ resolution. The bounded MCP union includes published premarket research at 0.100
 USDC. Keep historical immutable preview coverage separate from the current versioned package contract.
 
 For provider-neutral payments, require a server-authenticated human approval and atomic consumption. Keep the local HTTP rehearsal simulated and reject changed terms or repeat attempts.
+
+The hosted sandbox may call Stripe only with an operator-supplied test-mode key. Refuse live keys, require livemode false in evidence, keep refunds operator-only, and never run sandbox:stripe-check from tests, verify or CI.

@@ -58,10 +58,11 @@ Roadmap items are directional, not claims of current implementation.
 
 ## Self-hosted payment pilot
 
-The [developer sandbox](self-hosted.md) implements SQLite accounts, separate MCP roles, fee-inclusive holds, local provider instruction mapping and restart-safe receipts. A commercial scenario calculator models subscription, usage and volume prices. The simulator uses zero funds.
+The [developer sandbox](self-hosted.md) implements SQLite accounts, separate MCP roles, fee-inclusive holds, local provider instruction mapping and restart-safe receipts. It also implements full refunds, an append-only status history and an opt-in Stripe test-mode transport. The Stripe transport is tested against a local contract double. A run against a Stripe test account is still outstanding. A commercial scenario calculator models subscription, usage and volume prices. The simulator uses zero funds.
 
 Next acceptance checks:
 
-- Verify each partner transport against its own sandbox records, including a lost submit response, failed transfer and refund.
-- Require authenticated customer confirmation and a durable approval audit trail before offering shared hosted access.
+- Run the [Stripe acceptance check](self-hosted.md#use-stripe-test-mode) against a real test account. It covers a lost submit response, failed transfer and refund.
+- Repeat those checks for each further partner transport against its own sandbox records.
+- Require authenticated customer confirmation before offering shared hosted access.
 - Measure real reconciliation and support costs before publishing any rate card.
