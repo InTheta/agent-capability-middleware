@@ -1,5 +1,7 @@
 # Put agent approval in a payments backend
 
+[Start the persistent sandbox](self-hosted.md) for multi-account testing, MCP review and restart recovery.
+
 A customer asks an agent to pay a supplier £24.50. The payment app shows who will receive the money, which account will fund it, and the final total. The customer approves once. If the agent later requests £25 or changes the destination, the backend must stop and ask for a new approval.
 
 The public SDK supplies a local authorization check. Your backend owns the customer session, account permissions, approval record and provider connection. The example uses a simulated provider. You can run it without an ACM operator, wallet, or payment account.

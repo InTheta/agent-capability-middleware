@@ -10,3 +10,4 @@ coverage/
 *.p12
 *.pfx
 .acm-design-partner-report.json
+.acm-sandbox/
