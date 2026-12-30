@@ -25,10 +25,11 @@ register("get_payment", "Inspect the exact sandbox payment terms and status.", "
 if (ACM_OPERATOR_TOKEN) {
   register("approve_payment", "Approve only after a human reviews and confirms the exact sandbox terms.", "approve");
   register("revoke_payment", "Revoke a sandbox payment before execution.", "revoke");
+  register("refund_payment", "Refund one completed sandbox payment in full after a human confirms it.", "refund");
 } else {
   register("propose_payment", "Request human review of a sandbox payment. Use a stable idempotency key.", "propose", payment);
-  register("execute_payment", "Simulate one approved payment. Reconcile an uncertain result before retrying.", "execute");
-  register("reconcile_payment", "Check the outcome of a previously submitted sandbox payment.", "reconcile");
+  register("execute_payment", "Run one approved sandbox payment. Reconcile an uncertain result before retrying.", "execute");
+  register("reconcile_payment", "Check the outcome of a previously submitted sandbox payment or refund.", "reconcile");
 }
 
 function object(value) {
@@ -72,8 +73,10 @@ async function callTool(params) {
     if (!object(data) || !validArgs({ id: data.id }, identifier) || typeof data.status !== "string" ||
         (action !== "propose" && data.id !== args.id) || !validArgs(data.payment, payment)) throw new Error();
     const safe = { id: data.id, status: data.status, payment: data.payment };
-    if (data.reference === null || typeof data.reference === "string") safe.reference = data.reference;
-    for (const field of ["expiresAt", "approvedAt", "completedAt", "feeMinor", "totalMinor", "actualSpend"]) {
+    for (const field of ["reference", "refundReference"]) {
+      if (data[field] === null || typeof data[field] === "string") safe[field] = data[field];
+    }
+    for (const field of ["expiresAt", "approvedAt", "completedAt", "refundedAt", "feeMinor", "totalMinor", "actualSpend"]) {
       if (data[field] === null || Number.isSafeInteger(data[field])) safe[field] = data[field];
     }
     if (JSON.stringify(safe).includes(token)) throw new Error();

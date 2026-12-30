@@ -78,8 +78,9 @@ test("sandbox MCP separates roles and binds each tool to exactly one request", a
   ]);
   const second = await session(port, operator, [
     call("get_payment"), call("approve_payment"), call("revoke_payment"), call("execute_payment"),
+    call("refund_payment"),
   ]);
-  assert.deepEqual(second.names, ["get_payment", "approve_payment", "revoke_payment"]);
+  assert.deepEqual(second.names, ["get_payment", "approve_payment", "revoke_payment", "refund_payment"]);
   assert.equal(second.values[3].code, "unknown_tool");
   const a = "Bearer " + agent.ACM_AGENT_TOKEN;
   const o = "Bearer " + operator.ACM_OPERATOR_TOKEN;
@@ -87,7 +88,7 @@ test("sandbox MCP separates roles and binds each tool to exactly one request", a
     [a, "POST", "/payments", payment], [a, "GET", "/payments/pay-1", ""],
     [a, "POST", "/payments/pay-1/execute", {}], [a, "POST", "/payments/pay-1/reconcile", {}],
     [o, "GET", "/payments/pay-1", ""], [o, "POST", "/payments/pay-1/approve", {}],
-    [o, "POST", "/payments/pay-1/revoke", {}],
+    [o, "POST", "/payments/pay-1/revoke", {}], [o, "POST", "/payments/pay-1/refund", {}],
   ]);
 });
 
@@ -147,4 +148,8 @@ test("real sandbox via stdio binds fee, human approval, execution, receipt and r
   assert.equal(receipt.actualSpend, 0);
   assert.deepEqual(reconciled, receipt);
   assert.equal(denied.status, 409);
+  const [refunded] = (await session(port, reviewer, [call("refund_payment", args)])).values;
+  assert.equal(refunded.status, "refunded");
+  assert.match(refunded.refundReference, /_refund$/);
+  assert.ok(refunded.refundedAt);
 });
