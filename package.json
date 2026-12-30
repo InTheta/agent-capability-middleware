@@ -60,7 +60,8 @@
     "cli:smoke": "tsc -p tsconfig.json && node dist/cli.js doctor --local && node dist/cli.js help",
     "verify": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.json && tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext examples/typecheck.ts && node --test tests/*.test.mjs && node examples/payment-backend.mjs && node scripts/verify-offers.mjs && node scripts/verify-partner-check.mjs && node examples/developer-sells-api.mjs && node examples/user-sells-capability.mjs && node examples/data-exchange.mjs && node examples/omni-agent-recipes.mjs && node scripts/smoke-package.mjs && node scripts/run-quickstart.mjs && node scripts/fresh-dev-setup.mjs && node dist/cli.js doctor --local && node dist/cli.js recipes && node dist/cli.js demo exchange && node dist/cli.js help",
     "prepack": "node scripts/clean-dist.mjs && tsc -p tsconfig.json",
-    "example:payment": "node examples/payment-backend.mjs"
+    "example:payment": "node examples/payment-backend.mjs",
+    "sandbox": "node sandbox/start.mjs"
   },
   "engines": {
     "node": ">=20"
